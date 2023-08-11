@@ -238,7 +238,9 @@ if get_option('gtk_doc')
   subdir('doc/libaccountsservice')
 endif
 
-subdir('tests')
+if get_option('tests')
+  subdir('tests')
+endif
 
 configure_file(
   output: 'config.h',
