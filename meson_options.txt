@@ -6,7 +6,8 @@ option('admin_group', type: 'string', value: '', description: 'Set group for adm
 option('extra_admin_groups', type: 'array', value: [], description: 'Comma-separated list of extra groups that administrator users are part of')
 option('minimum_uid', type: 'integer', value: 1000, description: 'Set minimum uid for human users')
 
-option('elogind', type: 'boolean', value: false, description: 'Use elogind')
+option('elogind', type: 'boolean', value: false, description: 'Use elogind as login manager')
+option('consolekit', type: 'boolean', value: false, description: 'Use consolekit as login manager')
 option('libxcrypt', type: 'boolean', value: true, description: 'Use crypt_gensalt() from libxcrypt if available')
 
 option('introspection', type: 'boolean', value: true, description: 'Enable introspection for this build')
@@ -14,3 +15,4 @@ option('vapi', type: 'boolean', value: true, description : 'Enable Vala bindings
 
 option('docbook', type: 'boolean', value: false, description: 'build documentation (requires xmlto)')
 option('gtk_doc', type: 'boolean', value: false, description: 'use gtk-doc to build documentation')
+option('tests', type: 'boolean', value: true, description: 'build tests')

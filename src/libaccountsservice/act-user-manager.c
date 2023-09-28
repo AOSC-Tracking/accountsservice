@@ -40,7 +40,21 @@
 #include <glib-object.h>
 #include <gio/gio.h>
 #include <gio/gunixinputstream.h>
+
+#ifndef CONSOLEKIT
 #include <systemd/sd-login.h>
+#define LOGIN_SERVICE "org.freedesktop.login1"
+#define LOGIN_OBJECT "/org/freedesktop/login1"
+#define LOGIN_IFACE "org.freedesktop.login1.Manager"
+#else
+#include <sd-login.h>
+#define LOGIN_SERVICE "org.freedesktop.ConsoleKit"
+#define LOGIN_OBJECT "/org/freedesktop/ConsoleKit/Manager"
+#define LOGIN_IFACE "org.freedesktop.ConsoleKit.Manager"
+#ifndef ENODATA
+#define ENODATA 9919
+#endif
+#endif
 
 #include "act-user-manager.h"
 #include "act-user-private.h"
@@ -276,9 +290,9 @@ activate_systemd_session_id (ActUserManager *manager,
         }
 
         reply = g_dbus_connection_call_sync (connection,
-                                             "org.freedesktop.login1",
-                                             "/org/freedesktop/login1",
-                                             "org.freedesktop.login1.Manager",
+                                             LOGIN_SERVICE,
+                                             LOGIN_OBJECT,
+                                             LOGIN_IFACE,
                                              "ActivateSessionOnSeat",
                                              g_variant_new ("(ss)",
                                                             seat_id,

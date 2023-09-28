@@ -221,6 +221,9 @@ config_h.set_quoted('PATH_LIGHTDM_CONF', lightdm_conf_file)
 
 if get_option('elogind')
   logind_dep = dependency('libelogind', version: '>= 229.4')
+elif get_option('consolekit')
+  logind_dep = dependency('libconsolekit', version: '>= 1.2.6')
+  config_h.set('CONSOLEKIT', 1)
 else
   logind_dep = dependency('libsystemd', version: '>= 186')
 endif
@@ -238,7 +241,9 @@ if get_option('gtk_doc')
   subdir('doc/libaccountsservice')
 endif
 
-subdir('tests')
+if get_option('tests')
+  subdir('tests')
+endif
 
 configure_file(
   output: 'config.h',
