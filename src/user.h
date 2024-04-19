@@ -71,7 +71,8 @@ void           user_set_cached (User    *user,
 void           user_set_saved (User    *user,
                                gboolean saved);
 
-void           user_register (User *user);
+void           user_register (User *user,
+                              GDBusObjectManagerServer *manager);
 void           user_unregister (User *user);
 void           user_changed (User *user);
 
