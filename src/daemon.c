@@ -61,6 +61,7 @@
 
 #define PATH_PASSWD "passwd"
 #define PATH_SHADOW "shadow"
+#define PATH_TCB "tcb"
 #define PATH_GROUP "/etc/group"
 #define PATH_DM     "/etc/systemd/system/display-manager.service"
 
@@ -238,23 +239,22 @@ typedef struct
         char        buf[1024];
 } ShadowEntryBuffers;
 
-static GHashTable * build_shadow_users_hash (GHashTable *local_users)
+static void
+build_shadow_users_hash (GHashTable  *local_users,
+                         GHashTable  *shadow_users,
+                         const gchar *path)
 {
-        GHashTable *shadow_users = NULL;
-
 #ifdef HAVE_SHADOW_H
         struct spwd *shadow_entry;
         g_autofree char *shadow_path = NULL;
         FILE *fp;
 
-        shadow_path = g_build_filename (get_sysconfdir (), PATH_SHADOW, NULL);
+        shadow_path = g_build_filename (get_sysconfdir (), path, NULL);
         fp = fopen (shadow_path, "r");
         if (fp == NULL) {
                 g_warning ("Unable to open %s: %s", shadow_path, g_strerror (errno));
-                return NULL;
+                return;
         }
-
-        shadow_users = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
 
         do {
                 int ret = 0;
@@ -275,13 +275,7 @@ static GHashTable * build_shadow_users_hash (GHashTable *local_users)
         } while (shadow_entry != NULL);
 
         fclose (fp);
-
-        if (g_hash_table_size (shadow_users) == 0) {
-                g_clear_pointer (&shadow_users, g_hash_table_unref);
-                return NULL;
-        }
 #endif
-        return shadow_users;
 }
 
 static void
@@ -299,7 +293,8 @@ entry_generator_fgetpwent (Daemon         *daemon,
         {
                 FILE       *fp;
                 /* Local user accounts (currently defined as existing in
-                 * /etc/shadow, so sites that rsync NIS/LDAP users into
+                 * /etc/shadow or /etc/tcb/USER/shadow,
+                 * so sites that rsync NIS/LDAP users into
                  * /etc/passwd don't get them all treated as local)
                  * username -> copy of shadow_entry_buffers */
                 GHashTable *shadow_users;
@@ -309,9 +304,36 @@ entry_generator_fgetpwent (Daemon         *daemon,
         if (*state == NULL) {
                 GHashTable *shadow_users = NULL;
                 g_autofree char *passwd_path = NULL;
+                g_autofree char *tcb_path = NULL;
+                g_autofree char *shadow_tcb_path = NULL;
                 FILE *fp;
+                DIR *dir;
+                struct dirent *ent;
 
-                shadow_users = build_shadow_users_hash (local_users);
+                shadow_users = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
+
+                build_shadow_users_hash (local_users, shadow_users, PATH_SHADOW);
+
+                tcb_path = g_build_filename (get_sysconfdir (), PATH_TCB, NULL);
+                dir = opendir (tcb_path);
+                if (dir) {
+                        while ((ent = readdir (dir)) != NULL) {
+                                if (!g_strcmp0 (ent->d_name, ".") || !g_strcmp0 (ent->d_name, "..")) {
+                                        continue;
+                                }
+
+                                shadow_tcb_path = g_build_filename (PATH_TCB, ent->d_name, PATH_SHADOW, NULL);
+                                build_shadow_users_hash (local_users, shadow_users, shadow_tcb_path);
+                        }
+                        (void) closedir (dir);
+                } else {
+                        g_warning ("Unable to open %s: %s", tcb_path, g_strerror (errno));
+                }
+
+                if (g_hash_table_size (shadow_users) == 0) {
+                        g_clear_pointer (&shadow_users, g_hash_table_unref);
+                        shadow_users = NULL;
+                }
 
                 passwd_path = g_build_filename (get_sysconfdir (), PATH_PASSWD, NULL);
                 fp = fopen (passwd_path, "r");
