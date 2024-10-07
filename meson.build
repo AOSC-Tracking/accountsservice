@@ -147,12 +147,12 @@ add_project_arguments(common_flags, language: 'c')
 
 # Ensure we have the changes from https://gitlab.gnome.org/GNOME/glib/merge_requests/1286
 # and https://gitlab.gnome.org/GNOME/glib/merge_requests/1342
-glib_min_version = '2.63.5'
+glib_min_version = '2.70'
 gio_dep = dependency('gio-2.0', version: '>= ' + glib_min_version)
 gio_unix_dep = dependency('gio-unix-2.0')
 glib_dep = dependency('glib-2.0', version: '>= ' + glib_min_version)
 polkit_gobject_dep = dependency('polkit-gobject-1')
-json_dep = dependency('json-c')
+json_dep = dependency('json-c', version: '>= 0.15')
 
 # Using libxcrypt >= 4 we can be sure `crypt_gensalt (NULL, 0, NULL, 0)`
 # always returns a setting that is valid to use with `crypt (pw, setting)`.
