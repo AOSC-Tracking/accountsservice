@@ -40,6 +40,10 @@ static const char *default_excludes[] = {
         "news",
         "uucp",
         "nobody",
+#ifdef __sun
+        "nobody4",
+        "noaccess",
+#endif
         "postgres",
         "pvm",
         "rpm",
