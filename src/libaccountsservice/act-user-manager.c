@@ -2000,7 +2000,6 @@ act_user_manager_get_user (ActUserManager *manager,
                         fetch_user_with_username_from_accounts_service (manager, user, username);
                 }
 
-                g_object_unref (user);  /* remains in the cache */
         }
 
         return user;
@@ -2119,7 +2118,6 @@ act_user_manager_get_user_by_id (ActUserManager *manager,
                         fetch_user_with_id_from_accounts_service (manager, user, id);
                 }
 
-                g_object_unref (user);  /* remains in the cache */
         }
 
         return user;
