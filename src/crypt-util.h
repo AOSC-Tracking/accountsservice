@@ -22,8 +22,4 @@
 
 #include <glib.h>
 
-#ifdef HAVE_CRYPT_H
-#include <crypt.h>
-#endif
-
 gchar *hash_password (const gchar *plain);

@@ -26,15 +26,29 @@
 
 #ifdef HAVE_CRYPT_H
 #include <crypt.h>
+#else
+#include <unistd.h>
 #endif
 
 #include "crypt-util.h"
 
-#ifdef HAVE_CRYPT_GENSALT
-static gchar *
-generate_salt_for_crypt_hash (void)
+#ifdef HAVE_CRYPT_R
+#define CDSIZE sizeof(struct crypt_data)
+#endif
+
+#ifdef HAVE_LIBXCRYPT
+#define SALTSIZE CRYPT_GENSALT_OUTPUT_SIZE
+
+gchar *
+hash_password (const gchar *plain)
 {
-        return g_strdup (crypt_gensalt (NULL, 0, NULL, 0));
+        char salt[SALTSIZE];
+        g_autofree struct crypt_data *cd = NULL;
+
+        crypt_gensalt_rn (NULL, 0, NULL, 0, salt, SALTSIZE);
+        cd = g_malloc0 (CDSIZE);
+
+        return g_strdup (crypt_rn (plain, salt, cd, CDSIZE));
 }
 #else
 static const gchar
@@ -66,13 +80,24 @@ generate_salt_for_crypt_hash (void)
 
         return g_strdup (salt->str);
 }
-#endif
 
 gchar *
 hash_password (const gchar *plain)
 {
+#ifdef HAVE_CRYPT_R
+        g_autofree char *salt = NULL;
+        g_autofree struct crypt_data *cd = NULL;
+
+        salt = generate_salt_for_crypt_hash ();
+        cd = g_malloc0 (CDSIZE);
+
+        return g_strdup (crypt_r (plain, salt, cd));
+#else
         g_autofree char *salt = NULL;
 
         salt = generate_salt_for_crypt_hash ();
+
         return g_strdup (crypt (plain, salt));
+#endif
 }
+#endif

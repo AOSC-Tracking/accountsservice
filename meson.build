@@ -165,10 +165,18 @@ json_dep = dependency('json-c', version: '>= 0.15')
 # (96 bits for sha512crypt, as more is not supported by this method, since
 # the effectively used maximum is 16 base64-encoded characters)
 crypt_dep = dependency('libxcrypt', required: false, version: '>= 4')
-if crypt_dep.found() and get_option('libxcrypt')
-  config_h.set('HAVE_CRYPT_GENSALT', 1)
+if crypt_dep.found()
+  config_h.set('HAVE_LIBXCRYPT', get_option('libxcrypt'))
+  config_h.set('HAVE_CRYPT_R', true)
 else
   crypt_dep = cc.find_library('crypt')
+  config_h.set('HAVE_LIBXCRYPT', false)
+  # Check for reentrant version (crypt_r) of the crypt function.
+  config_h.set('HAVE_CRYPT_R', (
+    cc.has_function('crypt_r', dependencies : crypt_dep, prefix : '#include <crypt.h>') or
+    cc.has_function('crypt_r', dependencies : crypt_dep, prefix : '#include <unistd.h>')
+    )
+  )
 endif
 
 dbus_dep = dependency('dbus-1')
