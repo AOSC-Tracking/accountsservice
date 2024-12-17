@@ -937,7 +937,7 @@ reload_autologin_timeout (Daemon *daemon)
                 return FALSE;
         }
 
-        if (enabled && name)
+        if (enabled && name && name[0] != '\0')
                 user = daemon_local_find_user_by_name (daemon, name);
 
         if (priv->autologin != NULL && priv->autologin != user) {
@@ -945,7 +945,7 @@ reload_autologin_timeout (Daemon *daemon)
                 g_clear_object (&priv->autologin);
         }
 
-        if (enabled) {
+        if (enabled && user) {
                 const gchar *users[2];
 
                 g_debug ("automatic login is enabled for '%s'", name);
