@@ -1799,7 +1799,9 @@ act_user_set_password (ActUser     *user,
                                                    &error)) {
                 g_warning ("SetPassword call failed: %s", error->message);
         }
-        memset (hashed, 0, strlen (hashed));
+        if (hashed) {
+                explicit_bzero (hashed, strlen (hashed));
+        }
 }
 
 /**

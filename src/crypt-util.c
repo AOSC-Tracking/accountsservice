@@ -32,23 +32,23 @@
 
 #include "crypt-util.h"
 
-#ifdef HAVE_CRYPT_R
-#define CDSIZE sizeof(struct crypt_data)
-#endif
-
 #ifdef HAVE_LIBXCRYPT
-#define SALTSIZE CRYPT_GENSALT_OUTPUT_SIZE
-
 gchar *
 hash_password (const gchar *plain)
 {
-        char salt[SALTSIZE];
+        gchar *hashed = NULL;
         g_autofree struct crypt_data *cd = NULL;
 
-        crypt_gensalt_rn (NULL, 0, NULL, 0, salt, SALTSIZE);
-        cd = g_malloc0 (CDSIZE);
+        cd = g_malloc0 (sizeof (struct crypt_data));
 
-        return g_strdup (crypt_rn (plain, salt, cd, CDSIZE));
+        crypt_gensalt_rn (NULL, 0, NULL, 0,
+                          cd->input, sizeof (cd->input));
+        hashed = g_strdup (crypt_rn (plain, cd->input,
+                           cd, sizeof (struct crypt_data)));
+
+        explicit_bzero (cd, sizeof (struct crypt_data));
+
+        return hashed;
 }
 #else
 static const gchar
@@ -84,20 +84,29 @@ generate_salt_for_crypt_hash (void)
 gchar *
 hash_password (const gchar *plain)
 {
-#ifdef HAVE_CRYPT_R
+        gchar *hashed = NULL;
         g_autofree char *salt = NULL;
+
+        salt = generate_salt_for_crypt_hash ();
+
+#ifdef HAVE_CRYPT_R
         g_autofree struct crypt_data *cd = NULL;
 
-        salt = generate_salt_for_crypt_hash ();
-        cd = g_malloc0 (CDSIZE);
+        cd = g_malloc0 (sizeof (struct crypt_data));
+        hashed = g_strdup (crypt_r (plain, salt, cd));
 
-        return g_strdup (crypt_r (plain, salt, cd));
+        explicit_bzero (cd, sizeof (struct crypt_data));
 #else
-        g_autofree char *salt = NULL;
+        hashed = g_strdup (crypt (plain, salt));
 
-        salt = generate_salt_for_crypt_hash ();
-
-        return g_strdup (crypt (plain, salt));
+        /* Unlike struct crypt_data used with crypt_r(3), we cannot write into
+           the output buffer, and have no access to the internal state of the
+           crypt(3) function.  Our best effort, we can do, is to clobber both
+           of them by computing a nonsense hash. */
+        crypt (salt, salt);
 #endif
+        explicit_bzero (salt, strlen (salt));
+
+        return hashed;
 }
 #endif
