@@ -72,6 +72,7 @@ check_functions = [
   'getusershell',
   'setutxdb',
   'fgetpwent',
+  'fgetspent_r'
 ]
 
 foreach func: check_functions
@@ -109,7 +110,6 @@ elif cc.has_header_symbol('paths.h', '_PATH_WTMPX')
   config_h.set('PATH_WTMP', '_PATH_WTMPX')
 else
   path_wtmp = '/var/log/utx.log'
-  assert(run_command('test', '-e', path_wtmp, check: false).returncode() == 0, 'Do not know which filename to watch for wtmp changes')
   config_h.set_quoted('PATH_WTMP', path_wtmp)
 endif
 
