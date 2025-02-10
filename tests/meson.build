@@ -46,7 +46,7 @@ if python3_test_modules_found
         base_args = test_file
         suite = ['accounts-service']
 
-        r = run_command(unittest_inspector, test_file, check: true)
+        r = run_command(unittest_inspector, test_file, check: false)
         unit_tests = r.stdout().strip().split('\n')
 
         if r.returncode() == 0 and unit_tests.length() > 0
