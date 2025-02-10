@@ -82,34 +82,40 @@ if cc.has_member('struct passwd', 'pw_expire', prefix : '#include <pwd.h>')
   config_h.set('HAVE_STRUCT_PASSWD_PW_EXPIRE', 1)
 endif
 
-if cc.has_header_symbol('utmpx.h', 'WTMPX_FILENAME', prefix: '#define _GNU_SOURCE')
-  code = '''#define _GNU_SOURCE
-  #include <stdio.h>
-  #include <utmpx.h>
-  int main (int argc, char **argv) {
-    printf ("%s\n", WTMPX_FILENAME);
-    return 0;
-  }
-  '''
-  result = cc.run(code, name : 'value of WTMPX_FILENAME')
-  path_wtmp = result.stdout().strip()
+path_wtmp = get_option('wtmpfile')
+if path_wtmp == ''
+  if cc.has_header_symbol('utmpx.h', 'WTMPX_FILENAME', prefix: '#define _GNU_SOURCE') and meson.can_run_host_binaries()
+    code = '''#define _GNU_SOURCE
+    #include <stdio.h>
+    #include <utmpx.h>
+    int main (int argc, char **argv) {
+      printf ("%s\n", WTMPX_FILENAME);
+      return 0;
+    }
+    '''
+    result = cc.run(code, name : 'value of WTMPX_FILENAME')
+    path_wtmp = result.stdout().strip()
 
-  config_h.set('PATH_WTMP', 'WTMPX_FILENAME')
-elif cc.has_header_symbol('paths.h', '_PATH_WTMPX')
-  code = '''#include <paths.h>
-  #include <stdio.h>
-  int main (int argc, char **argv) {
-    printf ("%s\n", _PATH_WTMPX);
-    return 0;
-  }
-  '''
-  result = cc.run(code, name : 'value of _PATH_WTMPX')
-  path_wtmp = result.stdout().strip()
+    config_h.set('PATH_WTMP', 'WTMPX_FILENAME')
+  elif cc.has_header_symbol('paths.h', '_PATH_WTMPX') and meson.can_run_host_binaries()
+    code = '''#include <paths.h>
+    #include <stdio.h>
+    int main (int argc, char **argv) {
+      printf ("%s\n", _PATH_WTMPX);
+      return 0;
+    }
+    '''
+    result = cc.run(code, name : 'value of _PATH_WTMPX')
+    path_wtmp = result.stdout().strip()
 
-  config_h.set('PATH_WTMP', '_PATH_WTMPX')
+    config_h.set('PATH_WTMP', '_PATH_WTMPX')
+  else
+    assert(not meson.is_cross_build(), 'Cannot determine wtmp for this cross compile, please specify -Dwtmpfile=')
+    path_wtmp = '/var/log/utx.log'
+    assert(run_command('test', '-e', path_wtmp, check: false).returncode() == 0, 'Do not know which filename to watch for wtmp changes')
+    config_h.set_quoted('PATH_WTMP', path_wtmp)
+  endif
 else
-  path_wtmp = '/var/log/utx.log'
-  assert(run_command('test', '-e', path_wtmp, check: false).returncode() == 0, 'Do not know which filename to watch for wtmp changes')
   config_h.set_quoted('PATH_WTMP', path_wtmp)
 endif
 
@@ -237,7 +243,9 @@ if get_option('gtk_doc')
   subdir('doc/libaccountsservice')
 endif
 
-subdir('tests')
+if get_option('tests') and meson.can_run_host_binaries()
+  subdir('tests')
+endif
 
 configure_file(
   output: 'config.h',
