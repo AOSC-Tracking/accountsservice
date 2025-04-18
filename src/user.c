@@ -429,6 +429,7 @@ user_update_from_pwent (User          *user,
         g_clear_pointer (&user->gecos, g_free);
         if (pwent->pw_gecos && pwent->pw_gecos[0] != '\0') {
                 gchar *first_comma = NULL;
+                gchar *second_comma = NULL;
                 gchar *valid_utf8_name = NULL;
 
                 if (g_utf8_validate (pwent->pw_gecos, -1, NULL)) {
@@ -442,8 +443,21 @@ user_update_from_pwent (User          *user,
                 }
 
                 if (first_comma) {
-                        real_name = g_strndup (valid_utf8_name,
-                                               (first_comma - valid_utf8_name));
+                        second_comma = g_utf8_strchr (first_comma + 1, -1, ',');
+
+                        /* Sometimes, /etc/password will contain names in `LastName, FirstName` format.
+                         * This is, strictly speaking, incorrect because GECOS fields are separated by
+                         * commas. However, we can pretty reliably guess when this has happened. If
+                         * using GECOS fields, you wouldn't start the office number with a space. When
+                         * using a `LastName, FirstName` format, you wouldn't have more than one comma.
+                         * So, if we detect something that _looks_ like `LastName, FirstName`, let's use
+                         * it for display purposes. */
+                        if (first_comma[1] == ' ' && !second_comma) {
+                                real_name = g_strdup (valid_utf8_name);
+                        } else {
+                                real_name = g_strndup (valid_utf8_name,
+                                                       (first_comma - valid_utf8_name));
+                        }
                 } else if (valid_utf8_name) {
                         real_name = g_strdup (valid_utf8_name);
                 } else {
