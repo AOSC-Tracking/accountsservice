@@ -241,38 +241,20 @@ typedef struct
 
 #ifdef HAVE_SHADOW_H
 /*
- * Gets next entry from shadow file.  Returns 0 on success, -1 otherwise.
- * Arguments are set to point to the entry if successful, NULL otherwise.
+ * Gets next entry from shadow file.  Returns entry on success, NULL
+ * otherwise.
  */
-static int
-get_next_shadow_entry (FILE                *fp,
-                       struct spwd        **shadow_entry,
-                       ShadowEntryBuffers **shadow_entry_buffers_ret)
+static struct spwd *
+get_next_shadow_entry (FILE *fp)
 {
-        ShadowEntryBuffers *shadow_entry_buffers = g_malloc0 (sizeof(*shadow_entry_buffers));
-
-        *shadow_entry_buffers_ret = shadow_entry_buffers;
+        struct spwd *r;
 
         do {
                 errno = 0;
-
-#ifdef __sun /* Solaris & illumos */
-                *shadow_entry = fgetspent_r (fp, &shadow_entry_buffers->spbuf, shadow_entry_buffers->buf, sizeof(shadow_entry_buffers->buf));
-
-                if (*shadow_entry != NULL)
-                        return 0;
-#else /* Linux */
-                int ret = fgetspent_r (fp, &shadow_entry_buffers->spbuf, shadow_entry_buffers->buf, sizeof(shadow_entry_buffers->buf), shadow_entry);
-
-                if (ret == 0)
-                        return 0;
-#endif
+                r = fgetspent (fp);
         } while (errno == EINTR);
 
-        g_free (shadow_entry_buffers);
-        *shadow_entry_buffers_ret = NULL;
-        *shadow_entry = NULL;
-        return -1;
+        return r;
 }
 #endif
 
@@ -293,16 +275,35 @@ build_shadow_users_hash (GHashTable  *local_users,
                 return;
         }
 
-        do {
-                ShadowEntryBuffers *shadow_entry_buffers;
+        for (;;) {
+                int r, pwd_off;
+                shadow_entry = get_next_shadow_entry (fp);
 
-                int ret = get_next_shadow_entry (fp, &shadow_entry, &shadow_entry_buffers);
+                if (!shadow_entry)
+                        break;
 
-                if (ret == 0) {
-                        g_hash_table_insert (shadow_users, g_strdup (shadow_entry->sp_namp), shadow_entry_buffers);
-                        g_hash_table_add (local_users, g_strdup (shadow_entry->sp_namp));
+                ShadowEntryBuffers *shadow_entry_buffers = g_malloc0 (sizeof(*shadow_entry_buffers));
+                r = snprintf (shadow_entry_buffers->buf, sizeof shadow_entry_buffers->buf, "%s%c%n%s",
+                              shadow_entry->sp_namp, 0, &pwd_off, shadow_entry->sp_pwdp);
+
+                if (r < 0) {
+                        g_free (shadow_entry_buffers);
+                        break;
                 }
-        } while (shadow_entry != NULL);
+
+                if (r >= sizeof shadow_entry_buffers->buf) {
+                        g_free (shadow_entry_buffers);
+                        errno = ERANGE;
+                        break;
+                }
+
+                memcpy (&shadow_entry_buffers->spbuf, shadow_entry, sizeof *shadow_entry);
+                shadow_entry_buffers->spbuf.sp_namp = shadow_entry_buffers->buf;
+                shadow_entry_buffers->spbuf.sp_pwdp = shadow_entry_buffers->buf + pwd_off;
+
+                g_hash_table_insert (shadow_users, g_strdup (shadow_entry->sp_namp), shadow_entry_buffers);
+                g_hash_table_add (local_users, g_strdup (shadow_entry->sp_namp));
+        }
 
         fclose (fp);
 #endif
