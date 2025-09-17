@@ -47,7 +47,7 @@ AD_PATH = '/org/freedesktop/Accounts'
 AD_USER = AD + '.User'
 AD_USER_PATH = AD_PATH + '/User'
 
-SIMULATED_SYSTEM_LOCALE = 'en_IE.UTF-8'
+SIMULATED_SYSTEM_LOCALE = 'en_US.UTF-8'
 
 class Tests(dbusmock.DBusTestCase):
     @classmethod
